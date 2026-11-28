@@ -115,6 +115,7 @@ struct Module {
 pub struct ModuleSession {
     functions: BTreeMap<String, Function>,
     modules: BTreeMap<String, Module>,
+    host_commands: BTreeSet<String>,
 }
 
 #[derive(Clone)]
@@ -125,6 +126,17 @@ struct Item {
 }
 
 impl ModuleSession {
+    /// Register commands dispatched by an embedding host. Preparation can
+    /// expand calls to these names. The host validates arguments and effects.
+    pub fn with_host_commands(mut self, names: impl IntoIterator<Item = String>) -> Self {
+        self.host_commands.extend(names);
+        self
+    }
+
+    fn accepts_command(&self, name: &str) -> bool {
+        self.host_commands.contains(name) || builtin(name)
+    }
+
     pub fn functions(&self) -> Vec<String> {
         self.functions.keys().cloned().collect()
     }

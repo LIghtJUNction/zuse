@@ -451,7 +451,11 @@ impl Lowering<'_> {
                         format!("receiver {receiver:?} is a scalar, not a mouse"),
                     ));
                 }
-                None if builtin(&call_name(call)) || receiver == "touchpad" => (),
+                None if self.session.accepts_command(&call_name(call))
+                    || receiver == "touchpad" =>
+                {
+                    ()
+                }
                 None => {
                     return Err(at(
                         origin,
@@ -460,7 +464,7 @@ impl Lowering<'_> {
                     ));
                 }
             }
-        } else if !builtin(&call.name) {
+        } else if !self.session.accepts_command(&call.name) {
             return Err(at(
                 origin,
                 call.span,

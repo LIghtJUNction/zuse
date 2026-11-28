@@ -62,6 +62,21 @@ fn definitions_are_transactional_and_reusable_across_calls() {
 }
 
 #[test]
+fn scalar_expansion_accepts_only_registered_host_calls() {
+    let source = "fn inspect(id) { application.config.get(id=id); } inspect(id=37);";
+    let session = ModuleSession::default();
+    assert!(session.prepare(source, Options::default()).is_err());
+
+    let session = session.with_host_commands(["application.config.get".into()]);
+    let prepared = session.prepare(source, Options::default()).unwrap();
+    assert_eq!(prepared.mode, ProgramMode::Flat);
+    assert_eq!(prepared.source, "application.config.get(id=37);\n");
+
+    let other = "fn inspect(id) { application.config.set(id=id); } inspect(id=37);";
+    assert!(session.prepare(other, Options::default()).is_err());
+}
+
+#[test]
 fn literal_arguments_cannot_inject_an_extra_operation() {
     let source =
         r#"fn compose(text){keyboard.type(text=text)} compose(text="hello\");mouse.click();#")"#;
