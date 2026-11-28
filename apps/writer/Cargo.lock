@@ -84,21 +84,21 @@ source = "git+https://github.com/LIghtJUNction/z64.git#7d7ade9c1612fac91b8bddffc
 
 [[package]]
 name = "zcall"
-version = "0.4.2"
-source = "git+https://github.com/LIghtJUNction/zcall.git#311e152afb6d6dda7b123f60a13173a5ddf62878"
+version = "0.4.3"
+source = "git+https://github.com/LIghtJUNction/zcall.git#d95df6835a514597fc79907eee4176e50744f96f"
 dependencies = [
  "zconv",
 ]
 
 [[package]]
 name = "zclap"
-version = "0.1.4"
-source = "git+https://github.com/LIghtJUNction/zclap.git#6bc825d3bbba8570462d2bdce8cb7945286b12c9"
+version = "0.1.5"
+source = "git+https://github.com/LIghtJUNction/zclap.git#92717ec94a014bc4c3cc94416df0f0cdecc681d8"
 
 [[package]]
 name = "zconv"
-version = "0.4.1"
-source = "git+https://github.com/LIghtJUNction/zconv.git#f9448d27997dc70dac05f0c0e58857bcce43ab72"
+version = "0.4.3"
+source = "git+https://github.com/LIghtJUNction/zconv.git#4fd0b919c331d82dba769608cae8c29b397da4b6"
 
 [[package]]
 name = "zgpui"
@@ -107,8 +107,8 @@ source = "git+https://github.com/LIghtJUNction/zgpui.git#bd482f6868718b9766840db
 
 [[package]]
 name = "zmcpio"
-version = "0.5.3"
-source = "git+https://github.com/LIghtJUNction/zmcpio.git#9c1d8dfaf8432375de7f20dad74d756f2d52089d"
+version = "0.5.4"
+source = "git+https://github.com/LIghtJUNction/zmcpio.git#28b3b0f6316bb5ec132c553418d75365c03ef09b"
 dependencies = [
  "z64",
  "zcall",
@@ -116,12 +116,12 @@ dependencies = [
 
 [[package]]
 name = "zsys"
-version = "0.1.1"
-source = "git+https://github.com/LIghtJUNction/zsys.git#44dbc7f57ad2ba3336b95dde51f4a24005ea8d68"
+version = "0.1.2"
+source = "git+https://github.com/LIghtJUNction/zsys.git#5ccf7dc1388ae0a63f06a41486a0105ef82d8667"
 
 [[package]]
 name = "zuse-computer"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "sha1",
  "z64",

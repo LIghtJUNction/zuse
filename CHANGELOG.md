@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2
+
+- Let embedding applications register the commands their script host dispatches. Module expansion preserves those commands for host validation.
+- Carry forward the Writer changes for imported font names and reversible article changes.
+
 ## 0.9.1 — 2026-11-26
 
 - Hold a keyboard arrow or axis button to jog while teaching paper corners in Writer. Choose 40–500 mm/min. Each segment waits for a verified position, and releasing the key leaves at most one submitted segment of up to 2 mm.
