@@ -452,10 +452,7 @@ impl Lowering<'_> {
                     ));
                 }
                 None if self.session.accepts_command(&call_name(call))
-                    || receiver == "touchpad" =>
-                {
-                    ()
-                }
+                    || receiver == "touchpad" => {}
                 None => {
                     return Err(at(
                         origin,
