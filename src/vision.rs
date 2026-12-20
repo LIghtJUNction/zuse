@@ -193,7 +193,93 @@ pub fn match_template(
     template: &GrayImage,
     options: &MatchOptions,
 ) -> Result<MatchResult, String> {
+    if options.mode == MatchMode::Gray
+        && options.scales.as_slice() == [1.0]
+        && image.width == template.width
+        && image.height == template.height
+    {
+        validate_options(options)?;
+        return match_aligned_gray(
+            &image.pixels,
+            &template.pixels,
+            image.width,
+            image.height,
+            options.min_score,
+            options.min_margin,
+        );
+    }
     match_with_budget(image, template, options, MAX_WORK)
+}
+
+/// Exact grayscale ZNCC for one already aligned, unscaled template placement.
+///
+/// Borrows packed rasters directly. This is the same score, texture policy,
+/// cutoff and result contract as a single-scale Gray search of equal dimensions;
+/// it cannot be ambiguous because only one placement exists.
+pub fn match_aligned_gray(
+    image: &[u8],
+    template: &[u8],
+    width: u32,
+    height: u32,
+    min_score: f64,
+    min_margin: f64,
+) -> Result<MatchResult, String> {
+    template_size(width, height)?;
+    if !min_score.is_finite()
+        || !(0.0..=1.0).contains(&min_score)
+        || !min_margin.is_finite()
+        || min_margin < 0.0
+        || min_margin > min_score
+    {
+        return Err("invalid aligned template score or margin".into());
+    }
+    let n = u64::from(width) * u64::from(height);
+    if image.len() != n as usize || template.len() != image.len() {
+        return Err("invalid aligned grayscale raster size".into());
+    }
+    let (mut sa, mut sb, mut aa, mut bb, mut ab) = (0_u64, 0_u64, 0_u64, 0_u64, 0_u64);
+    for (&a, &b) in image.iter().zip(template) {
+        let (a, b) = (u64::from(a), u64::from(b));
+        sa += a;
+        sb += b;
+        aa += a * a;
+        bb += b * b;
+        ab += a * b;
+    }
+    let ea = n * aa - sa * sa;
+    let eb = n * bb - sb * sb;
+    if (eb as f64) < MIN_TEMPLATE_VARIANCE * (n * n) as f64 {
+        return Err(
+            "template has no usable texture or contrast; use a distinctive icon crop".into(),
+        );
+    }
+    let mut result = MatchResult {
+        status: MatchStatus::NotFound,
+        candidates: Vec::new(),
+        evaluated_positions: 1,
+    };
+    if ea == 0 {
+        return Ok(result);
+    }
+    // Dimension limits keep moments below i64::MAX and exact in f64.
+    let covariance = (n * ab) as i64 - (sa * sb) as i64;
+    let score = (covariance as f64 / ((ea as f64) * (eb as f64)).sqrt()).clamp(-1.0, 1.0);
+    if score + NUMERIC_SLACK >= min_score - min_margin {
+        result.candidates.push(Candidate {
+            bounds: Bounds {
+                x: 0,
+                y: 0,
+                width,
+                height,
+            },
+            score,
+            scale: 1.0,
+        });
+        if score + NUMERIC_SLACK >= min_score {
+            result.status = MatchStatus::Unique;
+        }
+    }
+    Ok(result)
 }
 
 fn match_with_budget(
@@ -879,6 +965,122 @@ mod png {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aligned_gray_matches_general_search() {
+        let mut seed = 0x91e10da5_u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        };
+        for (w, h) in [
+            (5, 5),
+            (18, 18),
+            (36, 18),
+            (72, 18),
+            (108, 18),
+            (128, 48),
+            (256, 256),
+        ] {
+            let n = (w * h) as usize;
+            let count = if n > 10_000 { 8 } else { 96 };
+            for sample in 0..count {
+                let b: Vec<u8> = (0..n).map(|_| next()).collect();
+                let a: Vec<u8> = b
+                    .iter()
+                    .map(|&p| match sample % 8 {
+                        0 => p,
+                        1 => 255 - p,
+                        2 => 100,
+                        3 => p / 2 + 50,
+                        _ => {
+                            ((u16::from(p) * (sample % 8) + u16::from(next()) * (8 - sample % 8))
+                                / 8) as u8
+                        }
+                    })
+                    .collect();
+                let image = GrayImage::new(w, h, a).unwrap();
+                let template = GrayImage::new(w, h, b).unwrap();
+                for (min_score, min_margin) in
+                    [(0.70, 0.085), (0.97, 0.05), (0.30, 0.20), (0.0, 0.0)]
+                {
+                    let options = MatchOptions {
+                        scales: vec![1.0],
+                        mode: MatchMode::Gray,
+                        min_score,
+                        min_margin,
+                        ..MatchOptions::default()
+                    };
+                    let direct = match_template(&image, &template, &options).unwrap();
+                    let old = match_with_budget(&image, &template, &options, MAX_WORK).unwrap();
+                    assert_eq!(direct.status, old.status);
+                    assert_eq!(direct.evaluated_positions, old.evaluated_positions);
+                    assert_eq!(direct.candidates.len(), old.candidates.len());
+                    for (left, right) in direct.candidates.iter().zip(old.candidates) {
+                        assert_eq!(left.bounds, right.bounds);
+                        assert!((left.score - right.score).abs() < 1e-8);
+                        assert_eq!(
+                            (left.score * 1000.0).round(),
+                            (right.score * 1000.0).round()
+                        );
+                    }
+                }
+            }
+        }
+        assert!(match_aligned_gray(&[1; 25], &[1; 25], 5, 5, 0.7, 0.085).is_err());
+        assert!(match_aligned_gray(&[1; 24], &[1; 25], 5, 5, 0.7, 0.085).is_err());
+        assert!(match_aligned_gray(&[1; 25], &[1; 25], 5, 5, f64::NAN, 0.085).is_err());
+    }
+
+    #[test]
+    #[ignore = "opt-in performance measurement"]
+    fn aligned_gray_benchmark() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let (w, h) = (108, 18);
+        let template = GrayImage::new(
+            w,
+            h,
+            (0..w * h).map(|i| ((i * 73 + i / 3) % 251) as u8).collect(),
+        )
+        .unwrap();
+        let image =
+            GrayImage::new(w, h, template.pixels.iter().map(|&p| p / 2 + 30).collect()).unwrap();
+        let options = MatchOptions {
+            scales: vec![1.0],
+            mode: MatchMode::Gray,
+            min_score: 0.70,
+            min_margin: 0.085,
+            ..MatchOptions::default()
+        };
+        let loops = 2000;
+        let mut times = [0.0; 2];
+        for (i, time) in times.iter_mut().enumerate() {
+            let start = Instant::now();
+            for _ in 0..loops {
+                let result = if i == 0 {
+                    match_with_budget(black_box(&image), black_box(&template), &options, MAX_WORK)
+                } else {
+                    match_aligned_gray(
+                        black_box(image.pixels()),
+                        black_box(template.pixels()),
+                        w,
+                        h,
+                        0.70,
+                        0.085,
+                    )
+                };
+                black_box(result.unwrap());
+            }
+            *time = start.elapsed().as_secs_f64() * 1e6 / loops as f64;
+        }
+        eprintln!(
+            "aligned gray: reference {:.2} us, exact direct {:.2} us, {:.1}x",
+            times[0],
+            times[1],
+            times[0] / times[1]
+        );
+    }
 
     #[test]
     fn exhausted_work_budget_is_an_error_instead_of_an_incomplete_result() {
