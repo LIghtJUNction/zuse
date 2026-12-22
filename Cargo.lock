@@ -103,7 +103,7 @@ source = "git+https://github.com/LIghtJUNction/zconv.git#16fbf9fd0fa255c632b5114
 [[package]]
 name = "zmcpio"
 version = "0.5.4"
-source = "git+https://github.com/LIghtJUNction/zmcpio.git#d57fce535e9309e4454a353ac97548ffdf4d1e8d"
+source = "git+https://github.com/LIghtJUNction/zmcpio.git#d232200ab37fff6e2471a1e6eaf319b36d47c61c"
 dependencies = [
  "z64",
  "zcall",
