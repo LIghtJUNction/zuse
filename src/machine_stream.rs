@@ -1504,7 +1504,7 @@ fn transmit_inner<P: Port>(
             if let Some(guard) = bounds {
                 guard.require_generation(c.port.generation())?;
             }
-            attempted_motion |= words(line).any(|(letter, _)| matches!(letter, b'X' | b'Y' | b'Z'));
+            attempted_motion |= words(line).any(|(letter, _)| matches!(letter, b'X'..=b'Z'));
             let block = format!("{line}\n");
             c.send(block.as_bytes())
                 .and_then(|()| c.ack(false))
